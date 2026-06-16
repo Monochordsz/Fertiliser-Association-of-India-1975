@@ -1,0 +1,226 @@
+
+<h2 class="sr-only">India fertiliser factories map, 1975 — colour-coded dots showing nitrogenous, phosphatic/complex, SSP, and pipeline factories by location</h2>
+
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:1rem 0 0.5rem;font-size:12px;color:var(--color-text-secondary);">
+  <span style="display:flex;align-items:center;gap:5px;"><span style="width:11px;height:11px;border-radius:50%;background:#185FA5;display:inline-block;"></span> Nitrogenous (in production)</span>
+  <span style="display:flex;align-items:center;gap:5px;"><span style="width:11px;height:11px;border-radius:50%;background:#1D9E75;display:inline-block;"></span> Phosphatic / Complex (in production)</span>
+  <span style="display:flex;align-items:center;gap:5px;"><span style="width:11px;height:11px;border-radius:50%;background:#D85A30;display:inline-block;"></span> SSP / TSP / Pelofos (in production)</span>
+  <span style="display:flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:50%;border:2px dashed #BA7517;background:transparent;display:inline-block;"></span> Under implementation / Approved</span>
+</div>
+
+<div id="tooltip" style="position:absolute;display:none;background:var(--color-background-primary);border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);padding:8px 12px;font-size:12px;pointer-events:none;z-index:10;max-width:220px;box-shadow:0 2px 8px rgba(0,0,0,0.08);"></div>
+
+<div id="map" style="width:100%;position:relative;"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+const factories = [
+  {name:"Bokaro Steel",city:"Bokaro",state:"Bihar",lat:23.67,lon:86.15,type:"N"},
+  {name:"Fertilizer Corp — Sindri",city:"Sindri",state:"Bihar",lat:23.75,lon:86.42,type:"N"},
+  {name:"Tata Iron & Steel",city:"Jamshedpur",state:"Bihar",lat:22.80,lon:86.20,type:"N"},
+  {name:"Bihar State Superphosphate Factory",city:"Sindri",state:"Bihar",lat:23.77,lon:86.40,type:"S"},
+  {name:"Fertilizer Corp — Barauni",city:"Barauni",state:"Bihar",lat:25.47,lon:86.00,type:"P"},
+  {name:"Fertilizer Corp — Sindri Modernisation",city:"Sindri",state:"Bihar",lat:23.73,lon:86.38,type:"P"},
+  {name:"Coromandel Fertilisers",city:"Visakhapatnam",state:"Andhra Pradesh",lat:17.69,lon:83.22,type:"N"},
+  {name:"Coromandel Fertilisers (Phosphatic)",city:"Visakhapatnam",state:"Andhra Pradesh",lat:17.71,lon:83.24,type:"C"},
+  {name:"Andhra Fertilizers",city:"Tadepalle",state:"Andhra Pradesh",lat:16.48,lon:80.60,type:"S"},
+  {name:"Andhra Sugars",city:"Tanuku",state:"Andhra Pradesh",lat:16.75,lon:81.68,type:"S"},
+  {name:"Hyderabad Chemicals & Fertilisers",city:"Maula Ali",state:"Andhra Pradesh",lat:17.43,lon:78.55,type:"S"},
+  {name:"Krishna Industrial Corp",city:"Nidadavole",state:"Andhra Pradesh",lat:16.91,lon:81.67,type:"S"},
+  {name:"Nagarjuna Fertilisers (approved)",city:"Kakinada",state:"Andhra Pradesh",lat:16.94,lon:82.23,type:"P"},
+  {name:"Fertilizer Corp — Ramagundam",city:"Ramagundam",state:"Andhra Pradesh",lat:18.80,lon:79.50,type:"P"},
+  {name:"E.I.D.–Parry",city:"Ennore",state:"Tamil Nadu",lat:13.22,lon:80.32,type:"N"},
+  {name:"E.I.D.–Parry (APS)",city:"Ennore",state:"Tamil Nadu",lat:13.20,lon:80.30,type:"C"},
+  {name:"Madras Fertilisers",city:"Manali",state:"Tamil Nadu",lat:13.17,lon:80.26,type:"N"},
+  {name:"Madras Fertilisers (NPK)",city:"Manali",state:"Tamil Nadu",lat:13.15,lon:80.24,type:"C"},
+  {name:"Neyveli Lignite Corp",city:"Neyveli",state:"Tamil Nadu",lat:11.60,lon:79.49,type:"N"},
+  {name:"Southern Petrochem (SPIC)",city:"Tuticorin",state:"Tamil Nadu",lat:8.80,lon:78.15,type:"N"},
+  {name:"Southern Petrochem (DAP/NPK)",city:"Tuticorin",state:"Tamil Nadu",lat:8.78,lon:78.13,type:"C"},
+  {name:"Shaw Wallace & Co",city:"Avadi",state:"Tamil Nadu",lat:13.11,lon:80.10,type:"S"},
+  {name:"Kothari (Madras) Ltd",city:"Ennore",state:"Tamil Nadu",lat:13.23,lon:80.33,type:"S"},
+  {name:"Coimbatore Pioneer Fertilisers",city:"Coimbatore",state:"Tamil Nadu",lat:11.02,lon:76.97,type:"S"},
+  {name:"Premier Fertilisers",city:"Cuddalore",state:"Tamil Nadu",lat:11.75,lon:79.77,type:"S"},
+  {name:"E.I.D.–Parry (SSP)",city:"Ranipet",state:"Tamil Nadu",lat:12.94,lon:79.33,type:"S"},
+  {name:"FACT Alwaye",city:"Alwaye",state:"Kerala",lat:10.10,lon:76.35,type:"N"},
+  {name:"FACT Alwaye (APS)",city:"Alwaye",state:"Kerala",lat:10.12,lon:76.37,type:"C"},
+  {name:"FACT Alwaye (SSP)",city:"Alwaye",state:"Kerala",lat:10.08,lon:76.33,type:"S"},
+  {name:"FACT Cochin Phase I",city:"Ambalamedu",state:"Kerala",lat:9.97,lon:76.33,type:"N"},
+  {name:"FACT Cochin Phase II (impl.)",city:"Ambalamedu",state:"Kerala",lat:9.95,lon:76.31,type:"P"},
+  {name:"Fertilizer Corp — Durgapur",city:"Durgapur",state:"West Bengal",lat:23.55,lon:87.32,type:"N"},
+  {name:"Hindustan Steel — Durgapur",city:"Durgapur",state:"West Bengal",lat:23.53,lon:87.30,type:"N"},
+  {name:"Indian Iron & Steel — Burnpur",city:"Burnpur",state:"West Bengal",lat:23.67,lon:86.99,type:"N"},
+  {name:"Fertilizer Corp — Haldia (impl.)",city:"Haldia",state:"West Bengal",lat:22.06,lon:88.07,type:"P"},
+  {name:"Jayshree Chemicals & Fertilisers",city:"Khardah",state:"West Bengal",lat:22.73,lon:88.37,type:"S"},
+  {name:"Phosphate Co.",city:"Rishra",state:"West Bengal",lat:22.70,lon:88.35,type:"S"},
+  {name:"Gujarat State Fertilizers",city:"Baroda",state:"Gujarat",lat:22.31,lon:73.18,type:"N"},
+  {name:"GSFC (DAP)",city:"Baroda",state:"Gujarat",lat:22.33,lon:73.20,type:"C"},
+  {name:"GSFC New Plant (approved)",city:"Baroda",state:"Gujarat",lat:22.29,lon:73.16,type:"P"},
+  {name:"IFFCO Kalol/Kandla",city:"Kandla/Kalol",state:"Gujarat",lat:23.05,lon:70.22,type:"N"},
+  {name:"IFFCO (NPK)",city:"Kandla",state:"Gujarat",lat:23.03,lon:70.20,type:"C"},
+  {name:"Adarsh Chemicals",city:"Udhna",state:"Gujarat",lat:21.20,lon:72.82,type:"S"},
+  {name:"Anil Starch Products",city:"Bhavnagar",state:"Gujarat",lat:21.77,lon:72.15,type:"S"},
+  {name:"Anish Chemicals",city:"Ahmedabad",state:"Gujarat",lat:23.03,lon:72.59,type:"S"},
+  {name:"Paushak",city:"Baroda",state:"Gujarat",lat:22.28,lon:73.19,type:"S"},
+  {name:"Fertilizer Corp — Gorakhpur",city:"Gorakhpur",state:"Uttar Pradesh",lat:26.76,lon:83.37,type:"N"},
+  {name:"Indian Explosives",city:"Panki",state:"Uttar Pradesh",lat:26.47,lon:80.32,type:"N"},
+  {name:"New Central Jute Mills",city:"Varanasi",state:"Uttar Pradesh",lat:25.32,lon:82.97,type:"N"},
+  {name:"Ralli Chemicals",city:"Magarwara",state:"Uttar Pradesh",lat:27.20,lon:78.32,type:"S"},
+  {name:"IFFCO Phulpur (approved)",city:"Phulpur",state:"Uttar Pradesh",lat:25.56,lon:82.09,type:"P"},
+  {name:"National Fertilisers — Mathura (approved)",city:"Mathura",state:"Uttar Pradesh",lat:27.49,lon:77.67,type:"P"},
+  {name:"Fertilizer Corp — Gorakhpur Expansion",city:"Gorakhpur",state:"Uttar Pradesh",lat:26.74,lon:83.35,type:"P"},
+  {name:"Fertilizer Corp — Namrup",city:"Namrup",state:"Assam",lat:27.19,lon:95.33,type:"N"},
+  {name:"Associated Industries",city:"Chandrapur",state:"Assam",lat:26.62,lon:93.53,type:"S"},
+  {name:"Fertilizer Corp — Nangal",city:"Nangal",state:"Punjab",lat:31.05,lon:76.38,type:"N"},
+  {name:"National Fertilisers — Bhatinda (impl.)",city:"Bhatinda",state:"Punjab",lat:30.21,lon:74.95,type:"P"},
+  {name:"Fertilizer Corp — Nangal Expansion",city:"Nangal",state:"Punjab",lat:31.07,lon:76.40,type:"P"},
+  {name:"National Fertilisers — Panipat (impl.)",city:"Panipat",state:"Haryana",lat:29.39,lon:76.97,type:"P"},
+  {name:"Fertilizer Corp — Trombay",city:"Trombay",state:"Maharashtra",lat:19.06,lon:72.92,type:"N"},
+  {name:"Fertilizer Corp — Trombay (Nitrophosphate)",city:"Trombay",state:"Maharashtra",lat:19.08,lon:72.94,type:"C"},
+  {name:"Fertilizer Corp — Trombay Debottlenecking",city:"Trombay",state:"Maharashtra",lat:19.04,lon:72.90,type:"P"},
+  {name:"Fertilizer Corp — Trombay IV",city:"Trombay",state:"Maharashtra",lat:19.02,lon:72.88,type:"P"},
+  {name:"Fertilizer Corp — Trombay V (approved)",city:"Trombay",state:"Maharashtra",lat:19.00,lon:72.86,type:"P"},
+  {name:"Bharat Fertiliser Industries",city:"Bombay",state:"Maharashtra",lat:18.96,lon:72.83,type:"S"},
+  {name:"Eastern Chemical Co.",city:"Bombay",state:"Maharashtra",lat:18.98,lon:72.85,type:"S"},
+  {name:"Western Chemical Industries",city:"Bombay",state:"Maharashtra",lat:18.94,lon:72.82,type:"S"},
+  {name:"West India Chemicals",city:"Loni-Kalbhor",state:"Maharashtra",lat:18.49,lon:74.02,type:"S"},
+  {name:"Maharashtra Agro-Industries",city:"Panvel",state:"Maharashtra",lat:18.99,lon:73.11,type:"S"},
+  {name:"Maharashtra Coop Fertilisers (approved)",city:"Thana",state:"Maharashtra",lat:19.22,lon:72.98,type:"P"},
+  {name:"Dharamsi Morarji — Ambernath (SSP)",city:"Ambernath",state:"Maharashtra",lat:19.21,lon:73.19,type:"S"},
+  {name:"Dharamsi Morarji — Ambernath (TSP)",city:"Ambernath",state:"Maharashtra",lat:19.19,lon:73.17,type:"S"},
+  {name:"Hindustan Steel — Bhilai",city:"Bhilai",state:"Madhya Pradesh",lat:21.21,lon:81.38,type:"N"},
+  {name:"Dharamsi Morarji — Kumhari",city:"Kumhari",state:"Madhya Pradesh",lat:21.27,lon:81.43,type:"S"},
+  {name:"Fertilizer Corp — Korba (approved)",city:"Korba",state:"Madhya Pradesh",lat:22.36,lon:82.70,type:"P"},
+  {name:"Shriram Chemical Industries",city:"Kota",state:"Rajasthan",lat:25.18,lon:75.85,type:"N"},
+  {name:"Shriram Chemical — Phase II (approved)",city:"Kota",state:"Rajasthan",lat:25.16,lon:75.83,type:"P"},
+  {name:"Hindustan Zinc",city:"Debari",state:"Rajasthan",lat:24.63,lon:73.75,type:"S"},
+  {name:"Hindustan Copper",city:"Khetri",state:"Rajasthan",lat:28.02,lon:75.78,type:"S"},
+  {name:"Mangalore Chemicals & Fertilisers",city:"Mangalore",state:"Karnataka",lat:12.87,lon:74.88,type:"N"},
+  {name:"Chamundi Chemicals",city:"Munirabad",state:"Karnataka",lat:15.18,lon:76.25,type:"S"},
+  {name:"Mysore Chemicals & Fertilizers",city:"Belagula",state:"Karnataka",lat:13.45,lon:76.98,type:"S"},
+  {name:"Hindustan Steel — Rourkela (AS)",city:"Rourkela",state:"Orissa",lat:22.22,lon:84.86,type:"N"},
+  {name:"Hindustan Steel — Rourkela (CAN)",city:"Rourkela",state:"Orissa",lat:22.24,lon:84.88,type:"N"},
+  {name:"Orissa Fertilizers & Chemicals",city:"Rourkela",state:"Orissa",lat:22.20,lon:84.84,type:"S"},
+  {name:"Fertilizer Corp — Talcher (impl.)",city:"Talcher",state:"Orissa",lat:20.95,lon:85.23,type:"P"},
+  {name:"Fertilizer Corp — Paradeep (approved)",city:"Paradeep",state:"Orissa",lat:20.31,lon:86.69,type:"P"},
+  {name:"D.C.M. Chemical Works",city:"Delhi",state:"Delhi",lat:28.68,lon:77.22,type:"S"},
+  {name:"Zuari Agro-Chemicals",city:"San Coale",state:"Goa",lat:15.37,lon:73.97,type:"N"},
+  {name:"Zuari Agro-Chemicals (NP/NPK)",city:"San Coale",state:"Goa",lat:15.39,lon:73.99,type:"C"},
+  {name:"Neyveli Lignite Corp (SSP context)",city:"Neyveli",state:"Tamil Nadu",lat:11.62,lon:79.51,type:"N"},
+];
+
+const typeColor = {N:"#185FA5",C:"#1D9E75",S:"#D85A30",P:"#BA7517"};
+const typeLabel = {N:"Nitrogenous",C:"Phosphatic/Complex",S:"SSP/TSP/Pelofos",P:"Under impl./Approved"};
+
+const W = 680, H = 780;
+const svg = d3.select("#map").append("svg")
+  .attr("viewBox",`0 0 ${W} ${H}`)
+  .attr("width","100%")
+  .attr("style","display:block");
+
+const isDark = matchMedia("(prefers-color-scheme: dark)").matches;
+const landFill = isDark ? "#2a2e35" : "#e8ede6";
+const borderCol = isDark ? "#555" : "#b0b8aa";
+const seaCol = isDark ? "#1a1d22" : "#d0e4f0";
+
+svg.append("rect").attr("width",W).attr("height",H).attr("fill",seaCol);
+
+const proj = d3.geoMercator().center([82.5,23]).scale(1050).translate([W/2,H/2]);
+const path = d3.geoPath(proj);
+
+const tooltip = d3.select("#tooltip");
+
+d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(world => {
+  const countries = topojson.feature(world, world.objects.countries);
+
+  svg.append("g").selectAll("path")
+    .data(countries.features)
+    .join("path")
+    .attr("d",path)
+    .attr("fill", d => d.id === "356" ? landFill : (isDark?"#23272e":"#ced8cc"))
+    .attr("stroke", d => d.id === "356" ? borderCol : (isDark?"#444":"#b5bfb3"))
+    .attr("stroke-width", d => d.id === "356" ? 0.8 : 0.3);
+
+  const radius = d3.scaleSqrt([1,1],[5,5]);
+  const jitter = () => (Math.random()-0.5)*0.22;
+
+  const dots = svg.append("g");
+  factories.forEach(f => {
+    const [x,y] = proj([f.lon+jitter(), f.lat+jitter()]);
+    const isPipeline = f.type === "P";
+    const r = isPipeline ? 5 : 6;
+    const g = dots.append("g").attr("transform",`translate(${x},${y})`);
+
+    if(isPipeline){
+      g.append("circle")
+        .attr("r",r)
+        .attr("fill","none")
+        .attr("stroke",typeColor[f.type])
+        .attr("stroke-width",1.8)
+        .attr("stroke-dasharray","3,2")
+        .attr("opacity",0.85);
+    } else {
+      g.append("circle")
+        .attr("r",r)
+        .attr("fill",typeColor[f.type])
+        .attr("stroke",isDark?"rgba(255,255,255,0.25)":"rgba(255,255,255,0.6)")
+        .attr("stroke-width",0.8)
+        .attr("opacity",0.9);
+    }
+
+    g.style("cursor","pointer")
+      .on("mouseover", function(event){
+        d3.select(this).select("circle").attr("r",r+3);
+        tooltip.style("display","block")
+          .html(`<strong style="font-size:13px;color:var(--color-text-primary)">${f.name}</strong><br>
+            <span style="color:var(--color-text-secondary)">${f.city}, ${f.state}</span><br>
+            <span style="margin-top:4px;display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;background:${typeColor[f.type]}22;color:${typeColor[f.type]}">${typeLabel[f.type]}</span>`);
+      })
+      .on("mousemove", function(event){
+        const rect = document.getElementById("map").getBoundingClientRect();
+        const ex = event.clientX - rect.left;
+        const ey = event.clientY - rect.top;
+        tooltip
+          .style("left", (ex+14)+"px")
+          .style("top",  (ey-10)+"px");
+      })
+      .on("mouseout", function(){
+        d3.select(this).select("circle").attr("r",r);
+        tooltip.style("display","none");
+      });
+  });
+
+  const stateLabels = [
+    {name:"Bihar",lat:25.6,lon:85.5},{name:"Andhra Pradesh",lat:15.8,lon:79.2},
+    {name:"Tamil Nadu",lat:11.1,lon:78.5},{name:"Gujarat",lat:22.8,lon:71.6},
+    {name:"Maharashtra",lat:19.8,lon:75.5},{name:"West Bengal",lat:23.2,lon:87.9},
+    {name:"Uttar Pradesh",lat:27.1,lon:81.0},{name:"Kerala",lat:10.5,lon:76.7},
+    {name:"Punjab",lat:31.2,lon:75.0},{name:"Karnataka",lat:14.5,lon:75.7},
+    {name:"Rajasthan",lat:26.5,lon:73.5},{name:"Orissa",lat:20.5,lon:84.3},
+    {name:"Assam",lat:26.2,lon:92.5},{name:"Madhya Pradesh",lat:22.5,lon:78.5},
+    {name:"Goa",lat:15.3,lon:74.2},{name:"Delhi",lat:28.9,lon:77.6},
+    {name:"Haryana",lat:29.2,lon:76.2},
+  ];
+
+  const labelG = svg.append("g");
+  stateLabels.forEach(s => {
+    const [lx,ly] = proj([s.lon,s.lat]);
+    labelG.append("text")
+      .attr("x",lx).attr("y",ly)
+      .attr("text-anchor","middle")
+      .attr("font-size","9px")
+      .attr("fill",isDark?"rgba(255,255,255,0.35)":"rgba(0,0,0,0.3)")
+      .attr("pointer-events","none")
+      .text(s.name);
+  });
+
+  svg.append("text").attr("x",12).attr("y",H-14)
+    .attr("font-size","10px")
+    .attr("fill",isDark?"rgba(255,255,255,0.3)":"rgba(0,0,0,0.3)")
+    .text("India fertiliser factories — as on 1.12.1975  |  Hover dots for details");
+
+}).catch(e => {
+  svg.append("text").attr("x",W/2).attr("y",H/2).attr("text-anchor","middle")
+    .attr("fill","var(--color-text-secondary)").text("Map failed to load");
+});
+</script>
